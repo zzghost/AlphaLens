@@ -6,6 +6,8 @@ import os
 import math
 import random
 import research
+import desk
+import threading
 import re
 import statistics
 import time
@@ -66,7 +68,13 @@ def bars(symbol, mode, period):
     data = json.loads(fetch(uri))['chart']['result'][0]
     q = data['indicators']['quote'][0]
     cutoff = time.time()
-    return [[t,*row] for t,*row in zip(data['timestamp'],*(q[k] for k in ['open','high','low','close','volume'])) if None not in row and t+step<=cutoff][-180:]
+    # US regular trading closes at 16:00 New York time. Early closes wait until 16:00.
+    def complete(t):
+        if period != '1d':
+            return t+step <= cutoff
+        local = dt.datetime.fromtimestamp(t,desk.NY)
+        return local.replace(hour=16,minute=15,second=0).timestamp() <= cutoff
+    return [[t,*row] for t,*row in zip(data['timestamp'],*(q[k] for k in ['open','high','low','close','volume'])) if None not in row and complete(t)][-180:]
 
 
 def analyze(b):
@@ -169,7 +177,7 @@ def news(s):
         key = title.split(' - ')[0].lower()
         link = el.findtext('link','')
         if key not in seen and link.startswith('https://'):
-            out.append([title,link,el.findtext('pubDate','')])
+            out.append([title,link,el.findtext('pubDate',''),desk.classify(title)])
             seen.add(key)
     return out[:8]
 
@@ -269,11 +277,40 @@ class Handler(BaseHTTPRequestHandler):
         # Do not log questions or watchlists.
         self.log_message("%s %s", self.path.partition("?")[0], code)
 
+    def do_POST(self):
+        if (self.headers.get('Host') not in (f'localhost:{PORT}',f'127.0.0.1:{PORT}')
+                or self.headers.get('X-Local')!='yes' or self.path!='/settings'):
+            return self.send_error(403)
+        try:
+            size = int(self.headers.get('Content-Length',0))
+            if not 0<size<=2048:
+                raise ValueError
+            settings = json.loads(self.rfile.read(size))
+            if 'rating' in settings:
+                desk.feedback(int(settings.get('record',0)),settings['rating'])
+            elif 'pool' in settings:
+                pool = settings['pool']
+                if not isinstance(pool,list) or not 1<=len(pool)<=30 or not all(
+                        re.fullmatch(r'[A-Z0-9.-]{1,12}(_USDT)?',x) for x in pool):
+                    raise ValueError
+                desk.configure('pool',list(dict.fromkeys(pool)))
+            elif isinstance(settings.get('enabled'),bool):
+                desk.configure('enabled',settings['enabled'])
+            else:
+                raise ValueError
+        except (TypeError,ValueError):
+            return self.send_error(400)
+        self.send_response(204)
+        self.end_headers()
+
     def do_GET(self):
         if self.headers.get('Host') not in (f'localhost:{PORT}',f'127.0.0.1:{PORT}'):
             return self.send_error(403)
         path,_,query = self.path.partition('?')
-        if path=='/':
+        if path in ('/desk.js','/desk.css'):
+            body = (ROOT/path[1:]).read_bytes()
+            mime = 'text/javascript' if path.endswith('js') else 'text/css'
+        elif path=='/':
             body = (ROOT/'index.html').read_bytes()
             mime = 'text/html'
         else:
@@ -286,7 +323,19 @@ class Handler(BaseHTTPRequestHandler):
                 p = q.get('period','1d')
                 if p not in ['1d','1h']:
                     raise ValueError('Invalid period')
-                if path=='/gate':
+                if self.headers.get('X-Local')!='yes':
+                    return self.send_error(403)
+                if path=='/members':
+                    data=desk.members(q['index'],fetch)
+                elif path=='/metrics':
+                    data=desk.metrics()
+                elif path=='/archive':
+                    data=desk.archive(q.get('id'))
+                elif path=='/settings':
+                    data=dict(enabled=desk.setting('enabled',True),pool=desk.setting('pool',UNIVERSE))
+                elif path=='/brief':
+                    data=desk.briefing(scan,news,UNIVERSE)
+                elif path=='/gate':
                     data = gate_universe()
                 elif path=='/model':
                     data = model_status()
@@ -294,6 +343,9 @@ class Handler(BaseHTTPRequestHandler):
                     data = scan(syms,q.get('mode','live'),p)
                 elif path in ('/replay','/research') and self.headers.get('X-Local')=='yes':
                     data = report(q,syms[0],p,path=='/replay')
+                    if path=='/research':
+                        desk.save('research',syms[0]+' · '+p+' · '+q['source'],
+                                  dict(type='research',request=q,result=data,model=MODEL))
                 elif path=='/plan' and self.headers.get('X-Local')=='yes':
                     data = plan(q['text'][:300])
                 elif path=='/news':
@@ -315,4 +367,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=='__main__':
     print(f'AlphaLens → http://127.0.0.1:{PORT}',flush=True)
-    ThreadingHTTPServer(('127.0.0.1',PORT),Handler).serve_forever()
+    server=ThreadingHTTPServer(('127.0.0.1',PORT),Handler)
+    threading.Thread(target=desk.scheduler,args=(scan,news,UNIVERSE),daemon=True).start()
+    server.serve_forever()

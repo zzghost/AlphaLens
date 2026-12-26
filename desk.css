@@ -1,0 +1,17 @@
+#tabs{margin:12px 0 20px;gap:24px;border-bottom:1px solid var(--line)}
+#tabs a{padding:10px 0;margin:0;font-weight:600;color:#9aafc4;border-bottom:2px solid transparent}
+#tabs a[aria-current]{color:var(--mint);border-color:var(--mint)}
+#pageTitle{margin-right:14px}h1 small{font-size:15px;letter-spacing:0}
+#graph .row,#indexTools,.records{margin:16px 0}
+#graph button{padding:4px 10px}#plot svg{touch-action:pan-y;cursor:crosshair}
+#ohlc{font:12px/1.6 ui-monospace,monospace;color:#c0cfe0;min-height:38px}
+#graph+#ma{margin-top:8px;color:#9aafc4}#reader{border-top:1px solid var(--line);margin-top:18px}
+#history button{display:block;width:100%;text-align:left;margin-top:8px}
+.records{display:grid;grid-template-columns:minmax(230px,1fr) 2fr;gap:15px}
+#saved{overflow-wrap:anywhere}#saved article{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+#saved h3{margin:0;color:var(--mint)}.scroll,#history{max-height:68vh;overflow:auto}thead{position:sticky;top:0;background:#101822}
+body[data-page=market] main{grid-template-columns:minmax(385px,0.92fr) 1.28fr}
+body[data-page=screen] main{grid-template-columns:1.2fr 1fr}
+#errors{max-height:120px;overflow:auto}
+@media(max-width:990px){main,.records{display:block}section{margin:12px 0}.scroll,#history{max-height:320px}#tabs{gap:14px}}
+@media print{#tabs,button,nav,#history{display:none!important}.records{display:block}.scroll{max-height:none}body{background:white;color:#123}section{background:white}a,small,i{color:#123}}

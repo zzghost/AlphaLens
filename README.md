@@ -20,12 +20,28 @@ Open [127.0.0.1:8765](http://127.0.0.1:8765). On macOS, double-clicking [Start.c
 
 The page requests live data on load. For a walkthrough with synthetic candles, switch **联网行情** to **离线演示**. Demo mode disables news and research briefs.
 
+## Workspace
+
+| View | Workflow |
+| --- | --- |
+| 行情 | Zoom with the wheel or buttons, drag to pan, and inspect candle OHLC and volume with the cursor. MA5, MA20 and MA60 use available history in the chart window. |
+| 选股 | Scan the Nasdaq-100 or S&P 500 in batches of 25 without overwriting your watchlist. Pause after a batch or let the scanner stop at rate limits. |
+| 研究 | Review news and run the local tool workflow for the selected symbol. Headline topic, priority and tone use English keywords and cannot establish causality. |
+| 回测 | Compare a simulated strategy with passive holding. Configure exit rules here before using the research assistant. |
+| 简报与记录 | Generate snapshots, review previous research and rate outputs. Quality counts use the last 100 research runs and include tool failures and planner fallbacks. |
+
+Membership lists come from the [yfiua community mirror](https://github.com/yfiua/index-constituents), cached for 24 hours. These lists may lag reconstitutions. They do not provide historical membership. A completed list fetch does not imply all symbols have quotes.
+
+**Morning briefing.** The local server checks once a minute on weekdays from 08:30 until 09:30 New York time. Enabled by default, including market holidays. The service must be running and the computer awake. The archive stores one automatic snapshot per eligible date. It uses completed daily candles, with up to three headlines for each of the five highest scoring eligible symbols. No premarket tick feed or external delivery. The default list is independent from the browser watchlist until you click 使用当前自选池. Uncheck 自动简报 to pause. Manual snapshots always use live sources.
+
+Research questions, results, source links, feedback and briefing settings are stored locally in desk.db. The archive displays the latest 100 entries. Older entries remain on disk. Both databases are excluded from Git. The server and its journal are intended for one user on a trusted computer.
+
 ## Try a five-bar momentum screen
 
 1. Open **管理自选池** and enter `SPY NVDA AMD BTC_USDT ETH_USDT`. Select **日线** (daily) or **1 小时** (hourly), then click **扫描自选池**.
 2. Enter `跑赢 量比>=1.5`. Spaces mean AND. If there are no matches, try just `跑赢`.
 3. Select a row. Check the provider, last candle's opening time, moving averages and return spread before interpreting the score.
-4. Click **近 7 日新闻** for up to eight deduplicated headlines with links. Use **打印报告** to print the current view.
+4. Open **研究** and click **近 7 日新闻** for up to eight deduplicated headlines with links. Use **打印报告** to print the current view.
 
 **Reading the result.** Suppose a stock gained 4% over five daily bars while SPY gained 1%. Its spread is +3 percentage points. If its latest volume was 1.7 times the previous 20-bar average, it passes both filters. With hourly bars the same query covers five bars, not five trading days.
 
@@ -97,13 +113,13 @@ flowchart LR
     Check --> UI
 ```
 
-[app.py](app.py) implements the HTTP endpoints, data adapters and indicator math. [research.py](research.py) handles persistence, replay, and bounded tool selection. [index.html](index.html) contains the UI, SVG candlesticks and filter engine. There is no frontend build step.
+[app.py](app.py) implements the HTTP endpoints, data adapters and indicator math. [research.py](research.py) handles persistence, replay, and bounded tool selection. [index.html](index.html) and [desk.js](desk.js) implement navigation, charts and filters. [desk.py](desk.py) handles snapshots, sources and the journal. There is no frontend build step.
 
 ### Data quality and privacy
 
 - Yahoo Finance chart access is unofficial and may be throttled. Gate supplies USDT spot candles. Both cache responses in memory for five minutes. Google News RSS caches for fifteen minutes.
 - Optional US fallback: set **APCA_API_KEY_ID** and **APCA_API_SECRET_KEY** in the server environment before launch. When Yahoo requests fail, AlphaLens can query Alpaca IEX. IEX volume may differ from consolidated US volume. Keep secrets out of Git.
-- A bar must be at least one nominal interval old. US daily results can lag by a session. At least 61 usable bars are required. Check individual errors when the result count is lower than expected.
+- Yahoo daily US candles are eligible after 16:15 New York time, even on early-close days. Other bars wait one nominal interval. Providers can lag. At least 61 usable bars are required. Check individual errors when the result count is lower than expected.
 - Watchlists persist in browser storage. Symbols go to external data providers and headline searches. Local prompts go to Ollama. Keep the server on loopback.
 
 ## Verify locally
