@@ -73,7 +73,7 @@ Live scans upsert candles into an ignored SQLite file, history.db, beside app.py
 Install [Ollama](https://ollama.com/) and keep its local service running. Download the configured model once:
 
 ```sh
-ollama pull qwen2.5:3b
+ollama pull deepseek-r1:8b
 ```
 
 - **用自然语言筛选** converts a request such as `找出跑赢基准且量比超过 1.2 的美股` into a market and a list of filters. Python checks the output against an allowlist before the browser applies it. Review the displayed filters for missed conditions.
@@ -113,3 +113,14 @@ python3 -m unittest -v
 ```
 
 [Offline tests](test_app.py) exercise price edge cases, Gate candle parsing, breakout and volume rules, benchmark comparison, synthetic data, feed deduplication and model-output validation. Model responses are mocked. Live-provider reliability and trading performance are outside this suite. [Research tests](test_research.py) check fill timing, costs, drawdown, storage isolation and planner behavior.
+
+## Research validation
+
+- **Gate watchlist**: preview the top 30 USDT spot pairs by 24-hour quote volume under 管理自选池. Scan to save the replacement list. Stablecoins and leveraged products may be included.
+- **Holdout**: after 61 warm-up bars, score nine entry/exit combinations (60/70/80 × 30/40/50) by net return on the first 70% of eligible bars. Ties favor higher entry then higher exit. Start the final 30% in cash with earlier prices available for signal calculation. The chart shows only this last segment. At least 92 bars are required. Repeated parameter tuning on the same holdout invalidates its independence.
+- **Risk controls**: optional stop and take-profit percentages use the closing price relative to entry. Fill at the next available open, even after a gap. Zero disables a rule. These are simulated exits only.
+- **Metrics**: win rate and mean win / absolute mean loss use completed round trips after costs. Sharpe is the per-bar arithmetic mean return divided by sample volatility, assuming zero risk-free return. It is not annualized. Undefined ratios display a dash.
+
+### Local inference checks
+
+The default is deepseek-r1:8b. Set ALPHALENS_MODEL before starting the server to use another compatible installed model. The status label checks the local model list. Run python3 evaluate.py for four Chinese filter examples and two tool-routing checks using synthetic evidence. These smoke tests require the local model and do not measure financial accuracy. Model files and the optional machine-local Ollama runtime are excluded from source control.

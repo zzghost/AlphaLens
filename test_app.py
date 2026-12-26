@@ -45,3 +45,10 @@ class TestDesk(unittest.TestCase):
     def test_benchmark(self):
         row=app.scan(['SPY'],'demo','1d')[0]
         self.assertEqual(row['relative'],0)
+
+    def test_gate_ranking(self):
+        import json
+        rows=[dict(currency_pair=s,quote_volume=v) for s,v in
+              [('X_USDT','9'),('Y_USDT','12'),('A_BTC','33'),('Z_USDT','invalid')]]
+        with patch('app.fetch',return_value=json.dumps(rows)):
+            self.assertEqual(app.gate_universe(),['Y_USDT','X_USDT'])

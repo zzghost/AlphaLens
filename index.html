@@ -2,23 +2,27 @@
 <style>
 *{box-sizing:border-box}body{background:#0b1016;color:#edf2f8;font:14px/1.6 system-ui;margin:auto;max-width:1440px;padding:2.5vw;--mint:#63e9bb;--line:#26303d}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:18px}b{font-size:21px;letter-spacing:-.5px}i,.up{color:var(--mint)}i{font-style:normal}small,summary,#info,footer{color:#9aafc4}input,button,select,textarea{font:inherit;color:inherit;border-radius:7px;background:#192330;border:1px solid #334253;padding:8px 11px}button,summary,select,tr{cursor:pointer}button:hover,tr:hover,.active{background:#213343}button.primary{color:#0c201b;background:var(--mint);font-weight:650}h1{font-size:29px;margin:26px 0 12px;letter-spacing:-1px}h2{margin:0;font-size:19px}textarea{width:100%}details{margin:12px 0}main{display:grid;grid-template-columns:1.08fr 1fr;gap:16px;margin:14px 0}section{min-width:0;border:1px solid var(--line);background:#101822;border-radius:13px;padding:18px;align-self:start}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:10px 6px;text-align:right;border-bottom:1px solid var(--line);font:13px ui-monospace,monospace}th{color:#92a6bb}td:first-child,th:first-child{text-align:left}td:first-child{font-weight:bold}td:last-child{color:var(--mint)}.down{color:#ff889c}#flag{color:#ffc478}svg{width:100%;margin-top:12px}#price{font:26px monospace}a{display:block;color:#c8dfef;text-decoration:none;margin-top:13px}a:hover{text-decoration:underline}#notes{white-space:pre-wrap}#meter{height:4px;background:#34404c}#bar{height:100%;background:var(--mint)}.scroll{overflow:auto}#info{margin:12px 0}#ask{flex:1;min-width:180px}button:disabled{opacity:.5}@media(max-width:890px){main{display:block}section{margin:12px 0;padding:12px}.scroll{max-height:360px}body{padding:15px}}
 .lab{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}.lab .row,.lab h2{margin:12px 0}.lab input[type=number]{width:75px}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}.metrics div{background:#182534;padding:10px;border-radius:8px}.lab small{overflow-wrap:anywhere}</style>
-<header><b><i>◈</i> AlphaLens</b><small>MARKET RESEARCH　 /　US + CRYPTO</small><span id="flag"></span></header>
+<header><b><i>◈</i> AlphaLens</b><small>MARKET RESEARCH　 /　US + CRYPTO</small><small id="modelStatus">检测本地模型…</small><span id="flag"></span></header>
 <h1>波段雷达 <small id="total"></small></h1>
 <nav><select id="mode" aria-label="数据源"><option value="live">联网行情</option><option value="demo">离线演示</option></select><select id="period" aria-label="周期"><option value="1d">日线</option><option value="1h">1 小时</option></select><select id="market" aria-label="市场"><option>全部市场</option><option>美股</option><option>加密货币</option></select><button class="primary" id="refresh">扫描自选池 ↻</button><button onclick="window.print()">打印报告</button></nav>
-<details><summary>管理自选池 · 最多 30 个，本机保存</summary><textarea rows="2" id="symbols" aria-label="自选池"></textarea>美股用代码，加密货币用 BTC_USDT 格式，空格分隔。修改后点击扫描。</details>
+<details><summary>管理自选池 · 最多 30 个，本机保存</summary><p><button id="hot">填入 Gate 24h 成交额前 30</button> <small id="hotStatus">仅预填，点击扫描才保存。含稳定币及可能的杠杆代币。</small></p><textarea rows="2" id="symbols" aria-label="自选池"></textarea>美股用代码，加密货币用 BTC_USDT 格式，空格分隔。修改后点击扫描。</details>
 <div class="row"><input id="ask" placeholder="组合筛选：放量 突破 / RSI&lt;35 / 评分&gt;=60" aria-label="筛选"><button id="reset">清空</button></div>
-<details><summary>用自然语言筛选 · 可选本地模型</summary><input id="query" placeholder="找出放量且跑赢基准的美股"><button id="plan">生成筛选条件</button><p id="result"></p>请核对转换后的条件。需先在本机运行 Ollama 并安装 qwen2.5:3b。</details><div id="info"></div><main><section><div class="scroll"><table><thead><tr><th>代码</th><th>收盘</th><th>变动%</th><th>RSI</th><th>量比</th><th>评分</th></tr></thead><tbody id="list"></tbody></table></div><details><summary>筛选词与评分方法</summary>空格组合，所有条件须同时成立。支持 趋势、突破、放量、金叉、回调、超卖、跑赢（5 根对比 SPY 或 BTC）、RSI、评分、量比、涨幅。<p>均线多头 25，突破前 20 根最高价 25，成交量达到前 20 根均值 1.5 倍 15，MACD 快线高于信号线 15，RSI 45–70 加 10，收盘高于 MA20 加 10。RSI 用 14 期简单均值。评分仅描述趋势强度，不是胜率。</p></details><div id="errors" class="down"></div></section>
-<section id="detail" hidden><div class="row"><h2 id="ticker"></h2><span id="price"></span></div><small id="asof"></small><div id="plot"></div><div id="ma"></div><p id="signals"></p><div id="meter"><div id="bar"></div></div><p class="row"><button id="news">近 7 日新闻 ↗</button><button id="ai">本地 AI 简报</button></p><small>AI 需本机 Ollama + qwen2.5:3b。仅分析标题和指标。</small><div id="notes"></div><div class="lab">
+<details><summary>用自然语言筛选 · 可选本地模型</summary><input id="query" placeholder="找出放量且跑赢基准的美股"><button id="plan">生成筛选条件</button><p id="result"></p>请核对转换后的条件。需先在本机运行 Ollama 并安装 deepseek-r1:8b。</details><div id="info"></div><main><section><div class="scroll"><table><thead><tr><th>代码</th><th>收盘</th><th>变动%</th><th>RSI</th><th>量比</th><th>评分</th></tr></thead><tbody id="list"></tbody></table></div><details><summary>筛选词与评分方法</summary>空格组合，所有条件须同时成立。支持 趋势、突破、放量、金叉、回调、超卖、跑赢（5 根对比 SPY 或 BTC）、RSI、评分、量比、涨幅。<p>均线多头 25，突破前 20 根最高价 25，成交量达到前 20 根均值 1.5 倍 15，MACD 快线高于信号线 15，RSI 45–70 加 10，收盘高于 MA20 加 10。RSI 用 14 期简单均值。评分仅描述趋势强度，不是胜率。</p></details><div id="errors" class="down"></div></section>
+<section id="detail" hidden><div class="row"><h2 id="ticker"></h2><span id="price"></span></div><small id="asof"></small><div id="plot"></div><div id="ma"></div><p id="signals"></p><div id="meter"><div id="bar"></div></div><p class="row"><button id="news">近 7 日新闻 ↗</button><button id="ai">本地 AI 简报</button></p><small>AI 需本机 Ollama + deepseek-r1:8b。仅分析标题和指标。</small><div id="notes"></div><div class="lab">
  <h2>策略实验室</h2>
  <small>评分达到入场线后买入，降至退出线时卖出。下一根开盘成交，仅模拟。</small>
  <div class="row">
   <label>入场 ≥ <input id="entry" type="number" min="1" max="100" value="70"></label>
   <label>退出 ≤ <input id="exit" type="number" min="0" max="99" value="40"></label>
   <label>单边成本 bp <input id="bps" type="number" min="0" max="500" value="10"></label>
+  <label>止损 % <input id="stop" type="number" min="0" max="99" step="0.5" value="0"></label>
+  <label>止盈 % <input id="take" type="number" min="0" max="1000" step="0.5" value="0"></label>
+  <label><input type="checkbox" id="holdout"> 留出验证 70 / 30</label>
   <button id="replay" class="primary">运行回测</button>
  </div>
+ <small>止损止盈填 0 表示关闭。按收盘价相对买入价判断，下一根开盘执行，跳空可能扩大亏损。留出模式自动选择评分阈值，图表仅展示后 30%。</small>
  <div id="sim" aria-live="polite"></div>
- <details><summary>回测口径与局限</summary>最多取 500 根，先预热 61 根。初始净值 100，空仓或全仓持有现货。每次成交按金额扣除单边成本，10 bp 为 0.1%。基准为同一标的首个可交易期开盘买入并持有，也收取买入成本。期末按收盘估值，不强制平仓。回撤按收盘净值计算。忽略税、分红、价差、资金利息与流动性，数据缺口按可用 K 线跨越。短样本结果不代表未来表现。</details>
+ <details><summary>回测口径与局限</summary>夏普按每根收益均值除以样本标准差计算，无风险利率按零，未年化。胜率与平均盈亏比仅计已平仓交易。留出模式在前 70% 按扣费净收益选择阈值，后 30% 从空仓开始。反复查看同一留出期会影响独立性。最多取 500 根，先预热 61 根。初始净值 100，空仓或全仓持有现货。每次成交按金额扣除单边成本，10 bp 为 0.1%。基准为同一标的首个可交易期开盘买入并持有，也收取买入成本。期末按收盘估值，不强制平仓。回撤按收盘净值计算。忽略税、分红、价差、资金利息与流动性，数据缺口按可用 K 线跨越。短样本结果不代表未来表现。</details>
  <h2>研究助手</h2>
  <textarea rows="2" id="question" aria-label="研究问题">比较趋势、相对强度和回测表现，列出还要核实的信息。</textarea>
  <div class="row"><label><input type="checkbox" id="agent"> Ollama 自主选工具</label><button id="research">整理研究证据</button></div>
@@ -99,10 +103,19 @@ function line(parent,tag,t){
 function plotReplay(box,v){
  const a=v.curve
  line(box,'small',day(a[0][0])+' 至 '+day(a.at(-1)[0])+' · '+a.length+' 根评估期 · '+(v.position?'期末持有':'期末空仓'))
+ if(v.validation){
+  const z=v.validation
+  line(box,'p','选参期 '+z.train_count+' 根，截至 '+day(z.train_end)+' · 净收益 '+pct(z.train_net))
+  line(box,'i','留出期 · 入场 ≥ '+z.entry+' / 退出 ≤ '+z.exit)
+ }
  const stats=line(box,'div','');stats.className='metrics'
  for(const [label,val] of [['策略净收益',v.net],['买入持有',v.hold],['最大回撤',v.drawdown],['累计成本 / 初始',v.fees]]){
   const tile=line(stats,'div','');line(tile,'small',label);line(tile,'b',pct(val))
  }
+ for(const [label,val] of [['已平仓',v.trades],['胜率',v.win_rate==null?'—':pct(v.win_rate)],['平均盈亏比',v.payoff?.toFixed(2)??'—'],['每期夏普',v.sharpe?.toFixed(3)??'—']]){
+  const tile=line(stats,'div','');line(tile,'small',label);line(tile,'b',val)
+ }
+ if(v.trades<10)line(box,'small','平仓少于 10 次，统计结果易受单笔交易影响。')
  const series=[[100,100],...a.map(r=>r.slice(1))],lo=Math.min(...series.flat()),hi=Math.max(...series.flat())
  const y=v=>12+120*(hi-v)/(hi-lo||1)
  const chart=line(box,'div','')
@@ -110,15 +123,19 @@ function plotReplay(box,v){
  chart.innerHTML='<svg viewBox="0 0 550 152" role="img" aria-label="净值对比"><path d="M10 '+y(100)+'h465" stroke="#697585" stroke-dasharray="3 5"/>'+paths.join('')+'<text x="480" y="15" fill="#abbcc9">'+hi.toFixed(2)+'</text><text x="480" y="135" fill="#abbcc9">'+lo.toFixed(2)+'</text></svg>'
  line(box,'i','● 策略净值　');line(box,'span','● 买入持有').style.color='#a89bfe'
  const d=line(box,'details','');line(d,'summary','查看 '+v.fills.length+' 笔成交记录')
- for(const [t,side,price,score,fee] of v.fills)line(d,'p',day(t)+' · '+(side==='buy'?'买入':'卖出')+' @ '+fmt(price)+' · 前收评分 '+score+' · 成本 '+fee.toFixed(4))
+ for(const [t,side,price,score,fee,reason] of v.fills)line(d,'p',day(t)+' · '+(side==='buy'?'买入':'卖出')+({stop:' · 止损',take:' · 止盈',score:' · 评分'})[reason]+' @ '+fmt(price)+' · 前收评分 '+score+' · 成本 '+fee.toFixed(4))
  if(!v.fills.length)line(box,'small','样本中未触发交易。')
 }
 function evidence(box,v){
  const e=v.evidence
- if(v.note)line(box,'p',v.note).style.whiteSpace='pre-wrap'
+
  if(e.technical)line(box,'p','趋势评分 '+e.technical.score+' / 100 · RSI '+fmt(e.technical.rsi)+' · 量比 '+fmt(e.technical.vol))
  if(e.benchmark)line(box,'p','近五根相对 '+e.benchmark.symbol+'（'+e.benchmark.source+'）差值 '+e.benchmark.spread.toFixed(2)+' 个百分点')
- if(e.backtest)line(box,'p','样本 '+e.backtest.bars+' 根，策略收益 '+pct(e.backtest.net)+'，持有收益 '+pct(e.backtest.hold)+'，最大回撤 '+pct(e.backtest.drawdown))
+ if(e.backtest)line(box,'p','样本 '+e.backtest.bars+' 根，策略收益 '+pct(e.backtest.net)+'，持有收益 '+pct(e.backtest.hold)+'，最大回撤 '+pct(e.backtest.drawdown)+'，已平仓 '+e.backtest.trades+' 次')
+ if(v.note){
+  line(box,'small','本地模型解读 · 请以上方程序计算值为准')
+  line(box,'p',v.note).style.whiteSpace='pre-wrap'
+ }
  if(e.news){
   line(box,'small','检索到 '+e.news.length+' 条标题，需核对原文')
   e.news.forEach(([title,link,date],i)=>{let a=line(box,'a',(i+1)+'. '+title);a.href=link;a.target='_blank';a.rel='noopener';line(box,'small',date)})
@@ -127,25 +144,42 @@ function evidence(box,v){
  for(const [name,status,ms] of v.trace)line(box,'small',name+' · '+status+' · '+ms+' ms')
 }
 let job=0
-function clearLab(){job++;$('replay').disabled=$('research').disabled=false;$('sim').replaceChildren();$('findings').replaceChildren()}
+function clearLab(){job++;$('entry').disabled=$('exit').disabled=$('holdout').checked;$('replay').disabled=$('research').disabled=false;$('sim').replaceChildren();$('findings').replaceChildren()}
 async function execute(kind){
  const box=$(kind==='replay'?'sim':'findings'),id=++job
  $('replay').disabled=$('research').disabled=true
- const q=new URLSearchParams({symbols:chosen.symbol,period:$('period').value,mode:$('mode').value,source:chosen.source,asof:chosen.bars.at(-1)[0],agent:+$('agent').checked})
- for(const key of ['entry','exit','bps','question'])q.set(key,$(key).value)
+ const q=new URLSearchParams({symbols:chosen.symbol,period:$('period').value,mode:$('mode').value,source:chosen.source,asof:chosen.bars.at(-1)[0],holdout:+$('holdout').checked,agent:+$('agent').checked})
+ for(const key of ['entry','exit','bps','stop','take','question'])q.set(key,$(key).value)
  box.textContent='正在计算 '+chosen.symbol+'…'
  try{
   const res=await fetch('/'+kind+'?'+q,{headers:{'X-Local':'yes'}}),v=await res.json()
   if(id!==job)return
   if(v.error)throw Error(v.error)
   box.replaceChildren()
-  line(box,'p',chosen.symbol+' · '+chosen.source+' · '+q.get('period')+' · '+q.get('entry')+'/'+q.get('exit')+' · '+q.get('bps')+' bp')
+  line(box,'p',chosen.symbol+' · '+chosen.source+' · '+q.get('period')+' · '+($('holdout').checked?'留出验证':q.get('entry')+'/'+q.get('exit'))+' · '+q.get('bps')+' bp')
   if(kind==='replay')plotReplay(box,v);else evidence(box,v)
  }catch(e){if(id===job)box.textContent='暂不可用 · '+e.message}
  finally{if(id===job)$('replay').disabled=$('research').disabled=false}
 }
-for(const k of ['entry','exit','bps','question','agent'])$(k).oninput=clearLab
+for(const k of ['entry','exit','bps','stop','take','question','agent','holdout'])$(k).oninput=clearLab
 for(const k of ['replay','research'])$(k).onclick=()=>execute(k)
+$('hot').onclick=async()=>{
+ $('hot').disabled=true
+ try{
+  const tickers=await get('gate','')
+  $('symbols').value=tickers.join(' ')
+  $('hotStatus').textContent='已预填 '+tickers.length+' 个 USDT 交易对，点击扫描保存。可能包含杠杆代币。'
+ }catch(e){$('hotStatus').textContent=e.message}
+ finally{$('hot').disabled=false}
+}
+async function checkModel(){
+ try{
+  const m=await get('model','')
+  $('modelStatus').textContent=m.name+(m.ready?' · 本地已就绪':' · 未加载，规则可用')
+  $('modelStatus').className=m.ready?'up':''
+ }catch(e){$('modelStatus').textContent='无法查询本机模型'}
+}
+checkModel()
 $('news').onclick=()=>brief('news');$('ai').onclick=()=>brief('summary');$('refresh').onclick=$('period').onchange=$('mode').onchange=run
 $('ask').oninput=$('market').onchange=render;$('reset').onclick=()=>{$('ask').value='';render()};run()
 </script></html>

@@ -65,3 +65,48 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual(set(v['evidence']),{'technical','benchmark','backtest'})
         with self.assertRaises(ValueError):
             app.report(dict(q,asof=0),'SPY','1d')
+
+    def test_stop_waits_for_open(self):
+        rows=[[i,100,100,100,100,10] for i in range(65)]
+        rows[61]=[61,100,102,80,90,10]
+        rows[62]=[62,73,79,70,71,10]
+        v=r.simulate(rows,lambda b:dict(score=90),stop=5,bps=0)
+        self.assertEqual(v['fills'][1][2],73)
+        self.assertEqual(v['fills'][1][-1],'stop')
+        self.assertEqual(v['trades'],1)
+        self.assertEqual(v['win_rate'],0)
+        self.assertIsNone(v['payoff'])
+
+    def test_profit_and_loss(self):
+        rows=[[i,100,110,90,100,10] for i in range(65)]
+        rows[61][4]=110
+        rows[62][1]=110
+        rows[63][4]=90
+        rows[64][1]=95
+        v=r.simulate(rows,lambda b:dict(score=90),stop=5,take=5,bps=0)
+        self.assertEqual(v['fills'][1][-1],'take')
+        self.assertEqual(v['win_rate'],50)
+        self.assertAlmostEqual(v['payoff'],2)
+
+    def test_holdout_isolation(self):
+        rows=app.bars('AMD','demo','1d')
+        a=r.validate(rows,app.analyze)
+        for row in rows[-20:]:
+            row[4]*=1.2
+        b=r.validate(rows,app.analyze)
+        self.assertEqual(a['validation'],b['validation'])
+        self.assertLess(a['validation']['train_end'],a['curve'][0][0])
+        self.assertEqual(len(a['curve']),27)
+
+    def test_empty_returns(self):
+        rows=[[i,10,10,10,10,0] for i in range(90)]
+        v=r.simulate(rows,app.analyze)
+        self.assertIsNone(v['sharpe'])
+        self.assertIsNone(v['win_rate'])
+        with self.assertRaises(ValueError):
+            r.validate(rows,app.analyze)
+
+    def test_explicit_topic_bounds_fallback(self):
+        tools=dict(technical=lambda:1,benchmark=lambda:2,backtest=lambda:3,news=lambda:4)
+        v=r.investigate('仅比较相对基准差值',tools,lambda *_:'{"tool":"backtest"}')
+        self.assertEqual(set(v['evidence']),{'technical','benchmark'})
