@@ -1,0 +1,80 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AlphaLens · Market desk</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1016;color:#edf2f8;font:14px/1.6 system-ui;margin:auto;max-width:1440px;padding:2.5vw;--mint:#63e9bb;--line:#26303d}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:18px}b{font-size:21px;letter-spacing:-.5px}i,.up{color:var(--mint)}i{font-style:normal}small,summary,#info,footer{color:#9aafc4}input,button,select,textarea{font:inherit;color:inherit;border-radius:7px;background:#192330;border:1px solid #334253;padding:8px 11px}button,summary,select,tr{cursor:pointer}button:hover,tr:hover,.active{background:#213343}button.primary{color:#0c201b;background:var(--mint);font-weight:650}h1{font-size:29px;margin:26px 0 12px;letter-spacing:-1px}h2{margin:0;font-size:19px}textarea{width:100%}details{margin:12px 0}main{display:grid;grid-template-columns:1.08fr 1fr;gap:16px;margin:14px 0}section{min-width:0;border:1px solid var(--line);background:#101822;border-radius:13px;padding:18px;align-self:start}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:10px 6px;text-align:right;border-bottom:1px solid var(--line);font:13px ui-monospace,monospace}th{color:#92a6bb}td:first-child,th:first-child{text-align:left}td:first-child{font-weight:bold}td:last-child{color:var(--mint)}.down{color:#ff889c}#flag{color:#ffc478}svg{width:100%;margin-top:12px}#price{font:26px monospace}a{display:block;color:#c8dfef;text-decoration:none;margin-top:13px}a:hover{text-decoration:underline}#notes{white-space:pre-wrap}#meter{height:4px;background:#34404c}#bar{height:100%;background:var(--mint)}.scroll{overflow:auto}#info{margin:12px 0}#ask{flex:1;min-width:180px}button:disabled{opacity:.5}@media(max-width:890px){main{display:block}section{margin:12px 0;padding:12px}.scroll{max-height:360px}body{padding:15px}}
+</style>
+<header><b><i>◈</i> AlphaLens</b><small>MARKET RESEARCH　 /　US + CRYPTO</small><span id="flag"></span></header>
+<h1>波段雷达 <small id="total"></small></h1>
+<nav><select id="mode" aria-label="数据源"><option value="live">联网行情</option><option value="demo">离线演示</option></select><select id="period" aria-label="周期"><option value="1d">日线</option><option value="1h">1 小时</option></select><select id="market" aria-label="市场"><option>全部市场</option><option>美股</option><option>加密货币</option></select><button class="primary" id="refresh">扫描自选池 ↻</button><button onclick="window.print()">打印报告</button></nav>
+<details><summary>管理自选池 · 最多 30 个，本机保存</summary><textarea rows="2" id="symbols" aria-label="自选池"></textarea>美股用代码，加密货币用 BTC_USDT 格式，空格分隔。修改后点击扫描。</details>
+<div class="row"><input id="ask" placeholder="组合筛选：放量 突破 / RSI&lt;35 / 评分&gt;=60" aria-label="筛选"><button id="reset">清空</button></div>
+<details><summary>用自然语言筛选 · 可选本地模型</summary><input id="query" placeholder="找出放量且跑赢基准的美股"><button id="plan">生成筛选条件</button><p id="result"></p>请核对转换后的条件。需先在本机运行 Ollama 并安装 qwen2.5:3b。</details><div id="info"></div><main><section><div class="scroll"><table><thead><tr><th>代码</th><th>收盘</th><th>变动%</th><th>RSI</th><th>量比</th><th>评分</th></tr></thead><tbody id="list"></tbody></table></div><details><summary>筛选词与评分方法</summary>空格组合，所有条件须同时成立。支持 趋势、突破、放量、金叉、回调、超卖、跑赢（5 根对比 SPY 或 BTC）、RSI、评分、量比、涨幅。<p>均线多头 25，突破前 20 根最高价 25，成交量达到前 20 根均值 1.5 倍 15，MACD 快线高于信号线 15，RSI 45–70 加 10，收盘高于 MA20 加 10。RSI 用 14 期简单均值。评分仅描述趋势强度，不是胜率。</p></details><div id="errors" class="down"></div></section>
+<section id="detail" hidden><div class="row"><h2 id="ticker"></h2><span id="price"></span></div><small id="asof"></small><div id="plot"></div><div id="ma"></div><p id="signals"></p><div id="meter"><div id="bar"></div></div><p class="row"><button id="news">近 7 日新闻 ↗</button><button id="ai">本地 AI 简报</button></p><small>AI 需本机 Ollama + qwen2.5:3b。仅分析标题和指标。</small><div id="notes"></div></section></main>
+<footer>只读研究 · 美股 USD / Yahoo Finance 或 Alpaca IEX，数字资产 USDT / Gate 现货。行情可能延迟，缓存 5 分钟，按开盘时间加周期保守剔除未收线数据，美股日线可能滞后一根。新闻来自 Google News RSS，标题未经独立核实。演示价格为随机生成。</footer>
+<script>
+const $=id=>document.getElementById(id),fmt=x=>Number(x.toPrecision(6)).toLocaleString('en-US',{maximumFractionDigits:8}),names={outperform:'跑赢',trend:'趋势',breakout:'突破',volume:'放量',cross:'金叉',pullback:'回调',oversold:'超卖'}
+let data=[],chosen,gen=0
+$('symbols').value=localStorage.pool||'SPY QQQ NVDA AMD MSFT AAPL TSLA META AMZN COIN BTC_USDT ETH_USDT SOL_USDT DOGE_USDT XRP_USDT'
+async function get(path,symbols){
+ const q=new URLSearchParams({symbols,period:$('period').value,mode:$('mode').value})
+ const r=await fetch('/'+path+'?'+q,{headers:{'X-Local':'yes'}}),v=await r.json()
+ if(v.error)throw Error(v.error);return v
+}
+function matches(x,t){
+ if(!t)return true
+ const m=t.match(/^(RSI|评分|量比|涨幅)(>=|<=|>|<|=)(-?\d+\.?\d*)$/i)
+ if(!m)return x.signals.some(s=>names[s]===t)||x.symbol.startsWith(t.toUpperCase())
+ let v=x[{RSI:'rsi','评分':'score','量比':'vol','涨幅':'change'}[m[1].toUpperCase()]],n=+m[3]
+ return {'>':v>n,'<':v<n,'=':v===n,'>=':v>=n,'<=':v<=n}[m[2]]
+}
+function render(){
+ let rows=data.filter(x=>!x.error&&(!$('market').selectedIndex||$('market').selectedIndex===(x.symbol.includes('_')?2:1))&&$('ask').value.trim().split(/\s+/).every(t=>matches(x,t)))
+ $('list').replaceChildren();$('total').textContent=rows.length+' / '+data.length
+ $('detail').hidden=!rows.length
+ if(!rows.length){chosen=null;return}
+ rows.forEach(x=>{let r=$('list').insertRow();r.onclick=()=>show(x,r)
+ ;[x.symbol,fmt(x.price),x.change.toFixed(2),x.rsi.toFixed(1),x.vol.toFixed(2),x.score].forEach(t=>r.insertCell().textContent=t)
+ r.cells[2].className=x.change>=0?'up':'down'})
+ $('list').rows[0].click()
+}
+function show(x,r){
+ chosen=x;gen++;$('notes').textContent='';document.querySelector('.active')?.classList.remove('active');r.classList.add('active')
+ $('ticker').textContent=x.symbol;$('price').textContent=fmt(x.price)
+ let b=x.bars,lo=Math.min(...b.map(v=>v[3])),hi=Math.max(...b.map(v=>v[2])),y=v=>15+195*(hi-v)/(hi-lo||1)
+ $('asof').textContent=x.source+' · 末根开盘 '+new Date(b.at(-1)[0]*1000).toLocaleString()+' · '+$('period').value
+ let svg='<svg viewBox="0 0 580 235">'
+ for(let i=0;i<5;i++){let v=lo+(hi-lo)*i/4;svg+='<path stroke="#273646" d="M0 '+y(v)+'h490"/><text x="496" y="'+(y(v)+4)+'" fill="#91a8bf" font-size="12">'+fmt(v)+'</text>'}
+ b.forEach(([t,o,h,l,c],i)=>{let a=4+i*480/b.length,k=c>=o?'#63e9bb':'#ff889c';svg+='<g stroke="'+k+'"><title>'+new Date(t*1000).toLocaleString()+' · '+fmt(c)+'</title><path d="M'+a+' '+y(h)+'V'+y(l)+'"/><path stroke-width="3" d="M'+a+' '+y(o)+'V'+y(c)+'"/></g>'})
+ $('plot').innerHTML=svg+'</svg>';$('ma').textContent=x.ma.map((v,i)=>'MA'+[5,10,20,60][i]+' '+fmt(v)).join('  ·  ')
+ $('signals').textContent=(x.signals.map(s=>names[s]).join(' / ')||'无触发信号')+' · 相对基准 '+(x.relative==null?'缺数据':x.relative.toFixed(2)+' pp')+'　'+x.score+'/100';$('bar').style.width=x.score+'%'
+}
+async function run(){
+ const id=++gen;data=[];render();$('errors').textContent='';$('info').textContent='正在读取 K 线…'
+ $('flag').textContent=$('mode').value==='demo'?'模拟数据 · 非真实行情':'联网模式 · 非实时报价'
+ localStorage.pool=$('symbols').value.trim()
+ try{const res=await get('scan',localStorage.pool);if(id!==gen)return;data=res
+ $('info').textContent='已读取 '+data.filter(x=>!x.error).length+' 个标的 · 点击行查看详情'
+ $('errors').textContent=data.filter(x=>x.error).map(x=>x.symbol+' '+x.error).join(' / ');render()
+ }catch(e){if(id===gen)$('info').textContent='扫描失败 '+e}
+}
+async function brief(path){
+ const box=$('notes'),id=++gen
+ if($('mode').value==='demo'){box.textContent='切换到联网行情后可用。';return}
+ box.textContent='查询中…'
+ try{let v=await get(path,chosen.symbol);if(id!==gen)return
+ if(path==='summary'){box.textContent=v;return}
+ box.textContent=v.length?'':'未检索到新闻'
+ for(let [t,u,d] of v){let a=document.createElement('a');a.href=u;a.rel='noopener';a.target='_blank';a.textContent=t;box.append(a,d)}
+ }catch(e){if(id===gen)box.textContent='不可用：'+e}
+}
+$('plan').onclick=async()=>{
+ $('result').textContent='解析中…'
+ try{
+ const res=await fetch('/plan?text='+encodeURIComponent($('query').value),{headers:{'X-Local':'yes'}})
+ const v=await res.json();if(v.error)throw Error(v.error)
+ $('market').value=v.market;$('ask').value=v.filters.join(' ');render()
+ $('result').textContent='已执行 '+v.market+' / '+$('ask').value
+ }catch(e){$('result').textContent='本地模型不可用或条件无法转换。可直接使用上方组合筛选。'+e}
+}
+$('news').onclick=()=>brief('news');$('ai').onclick=()=>brief('summary');$('refresh').onclick=$('period').onchange=$('mode').onchange=run
+$('ask').oninput=$('market').onchange=render;$('reset').onclick=()=>{$('ask').value='';render()};run()
+</script></html>
