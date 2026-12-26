@@ -1,31 +1,103 @@
-# AlphaLens · 波段雷达
+# AlphaLens
 
-A local, read-only swing research dashboard for US equities and Gate spot pairs.
-Compare a watchlist, inspect candlesticks, and follow the actual news links behind a research brief. Chinese interface. No brokerage credentials or trading endpoints.
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Scoring](#how-the-score-works) · [Local AI](#optional-local-ai)
+
+**Which names on my watchlist are beating their benchmark on unusually high volume?**
+
+AlphaLens answers that question for US stocks, ETFs and Gate spot pairs. Scan up to 30 symbols, inspect the candles behind each signal, then check the latest headlines. The dashboard runs on your computer and uses Chinese interface labels.
+
+The core scanner needs only Python and a browser. You can add a local language model to translate a question into visible filters and draft a research brief. The model never assigns the score.
 
 ## Quick start
 
-With Python 3.9+ and a modern browser:
+Use Python 3.9 or newer. From the repository root, run:
 
-    python3 app.py
+```sh
+python3 app.py
+```
 
-Visit http://127.0.0.1:8765 and keep the process running. On macOS you can also double-click Start.command. Stop the server with Ctrl+C. Run tests with python3 -m unittest -v.
+Open [127.0.0.1:8765](http://127.0.0.1:8765). On macOS, double-clicking [Start.command](Start.command) also starts the server and opens the dashboard. Keep the terminal open and press Ctrl+C to stop.
 
-## 使用
+The page requests live data on load. For a walkthrough with synthetic candles, switch **联网行情** to **离线演示**. Demo mode disables news and research briefs.
 
-- 管理自选池，空格分隔，例如 SPY NVDA AMD BTC_USDT ETH_USDT。最多 30 项，保存在浏览器本地。点击扫描后刷新。离线演示使用独立的合成数据。
-- 选择日线或小时线。输入 评分>=50 跑赢 或 RSI<40 等，多个条件按 AND 相交。回调指 MA20 高于 MA60、收盘下跌但仍在 MA20 上方、量比低于 1。跑赢比较最近五根的收益差，美股基准 SPY，加密基准 BTC_USDT。基准首尾时间无法对齐时不生成该信号。
-- 点击行查看末根时间、蜡烛图和信号。新闻按标题去重，点击链接核查原文。打印可另存为 PDF。
-- 本地 AI 为可选功能。安装 Ollama 后执行 ollama pull qwen2.5:3b 并保持 Ollama 运行。模型单独下载，有磁盘与内存开销。示例：找出跑赢基准且量比超过 1.2 的美股。模型将请求映射到允许的规则，界面展示实际条件，务必检查遗漏。简报基于标题与指标，不能替代全文核实。
+## Try a five-bar momentum screen
 
-## Architecture and limitations
+1. Open **管理自选池** and enter `SPY NVDA AMD BTC_USDT ETH_USDT`. Select **日线** (daily) or **1 小时** (hourly), then click **扫描自选池**.
+2. Enter `跑赢 量比>=1.5`. Spaces mean AND. If there are no matches, try just `跑赢`.
+3. Select a row. Check the provider, last candle's opening time, moving averages and return spread before interpreting the score.
+4. Click **近 7 日新闻** for up to eight deduplicated headlines with links. Use **打印报告** to print the current view.
 
-Browser → loopback HTTP server → concurrent market adapters → deterministic indicators → optional local language model. The Python standard library handles all requests. The model has no tools for executing code or placing orders. This is a constrained screening workflow, not an autonomous trader.
+**Reading the result.** Suppose a stock gained 4% over five daily bars while SPY gained 1%. Its spread is +3 percentage points. If its latest volume was 1.7 times the previous 20-bar average, it passes both filters. With hourly bars the same query covers five bars, not five trading days.
 
-Gate spot and Yahoo Finance supply candles. Yahoo chart access is unofficial and can be throttled. If both APCA_API_KEY_ID and APCA_API_SECRET_KEY are configured in the server environment, a failed Yahoo request can use Alpaca IEX instead. Never commit keys. IEX volume differs from consolidated US market volume. Prices are unadjusted for dividends. Gate and Yahoo candles cache for five minutes, Google News RSS for fifteen. Stock and crypto queries leave your computer for the respective providers. Use only as permitted by provider terms. Do not expose this server to a network.
+| Filter | Meaning |
+| --- | --- |
+| `突破 放量` | Close above the prior 20 highs and volume ratio ≥ 1.5 |
+| `趋势 评分>=60` | MA5 > MA10 > MA20 > MA60 and score ≥ 60 |
+| `回调` | MA20 > MA60, close above MA20 but below last close, volume ratio < 1 |
+| `金叉` | MACD line just crossed above its signal line |
+| `超卖` or `RSI<30` | Simple 14-period RSI below 30 |
+| `涨幅>2` | Latest close-to-close change above 2% |
+| `跑赢` | Positive five-bar spread vs. SPY for US securities or BTC_USDT for crypto |
 
-Only candles older than their nominal interval are included. US daily bars may be a session behind, and hourly equity bars may be shortened at session close. News search is best effort. Always check provider, timestamp and source. Scores describe technical conditions, not expected returns. No backtested performance claims.
+The benchmark is fetched automatically. If the start or end timestamp is missing from the benchmark, the spread is unavailable and the symbol cannot pass the outperformance filter.
 
-## Tests
+## How the score works
 
-Offline fixtures cover flat prices, short series, volume and breakout calculations, Gate column order, benchmark alignment, deterministic demo inputs, RSS deduplication and model filter validation. Model responses are mocked in tests.
+The scanner adds six independent conditions on the latest eligible candle.
+
+| Condition | Points |
+| --- | ---: |
+| MA5 > MA10 > MA20 > MA60 | 25 |
+| Close above the highest high of the preceding 20 bars | 25 |
+| Volume ≥ 1.5 × the preceding 20-bar average | 15 |
+| MACD (12, 26) above its 9-period signal line | 15 |
+| RSI between 45 and 70 inclusive | 10 |
+| Close above MA20 | 10 |
+
+The score measures trend conditions. A score of 80 does not mean an 80% chance of profit. Relative strength, headlines and AI output carry no points. A bullish MACD state earns points even after the crossover bar. The weights have no backtested performance guarantee.
+
+## Optional local AI
+
+Install [Ollama](https://ollama.com/) and keep its local service running. Download the configured model once:
+
+```sh
+ollama pull qwen2.5:3b
+```
+
+- **用自然语言筛选** converts a request such as `找出跑赢基准且量比超过 1.2 的美股` into a market and a list of filters. Python checks the output against an allowlist before the browser applies it. Review the displayed filters for missed conditions.
+- **本地 AI 简报** sends the selected symbol's computed metrics and news titles to Ollama at 127.0.0.1:11434. The model does not read the articles. Follow the source links to verify claims.
+
+The workflow has no order placement, broker login or autonomous trading capability. It cannot screen by fundamentals, earnings dates or arbitrary combinations of OR conditions.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI[Browser] --> API[Local Python server]
+    API --> Scan[Concurrent watchlist scan]
+    Scan --> Feeds[Yahoo Finance / Gate / optional Alpaca]
+    Feeds --> Calc[Indicators and benchmark alignment]
+    Calc --> UI
+    API --> RSS[Google News RSS]
+    RSS --> UI
+    API --> Model[Optional local Ollama]
+    Model --> Check[Validate filter plan]
+    Check --> UI
+```
+
+[app.py](app.py) implements the HTTP endpoints, data adapters and indicator math. [index.html](index.html) contains the UI, SVG candlesticks and filter engine. There is no frontend build step.
+
+### Data quality and privacy
+
+- Yahoo Finance chart access is unofficial and may be throttled. Gate supplies USDT spot candles. Both cache responses in memory for five minutes. Google News RSS caches for fifteen minutes.
+- Optional US fallback: set **APCA_API_KEY_ID** and **APCA_API_SECRET_KEY** in the server environment before launch. When Yahoo requests fail, AlphaLens can query Alpaca IEX. IEX volume may differ from consolidated US volume. Keep secrets out of Git.
+- A bar must be at least one nominal interval old. US daily results can lag by a session. At least 61 usable bars are required. Check individual errors when the result count is lower than expected.
+- Watchlists persist in browser storage. Symbols go to external data providers and headline searches. Local prompts go to Ollama. Keep the server on loopback.
+
+## Verify locally
+
+```sh
+python3 -m unittest -v
+```
+
+[Offline tests](test_app.py) exercise price edge cases, Gate candle parsing, breakout and volume rules, benchmark comparison, synthetic data, feed deduplication and model-output validation. Model responses are mocked. Live-provider reliability and trading performance are outside this suite.
