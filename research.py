@@ -151,7 +151,10 @@ def investigate(question, tools, generate=None):
             status = '失败 · ' + str(exc)[:90]
         trace.append([action, status, round(1000*(time.monotonic()-start))])
     note = ''
-    if planner and evidence:
+    if evidence.get('backtest', {}).get('fills') == 0:
+        note = '本期没有模拟成交，策略始终空仓。零收益和零回撤无法说明策略有效或风险低，胜率与盈亏比未定义。'
+        trace.append(['sample_check', '无成交，跳过模型解读', 0])
+    elif planner and evidence:
         try:
             note = planner('只回答所问，给出定性说明，不重复数值，严禁将收益解读为时间。'
                            '限 150 字，按工具名引用证据，明确缺失信息。'

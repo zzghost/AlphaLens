@@ -133,7 +133,7 @@ function evidence(box,v){
  if(e.benchmark)line(box,'p','近五根相对 '+e.benchmark.symbol+'（'+e.benchmark.source+'）差值 '+e.benchmark.spread.toFixed(2)+' 个百分点')
  if(e.backtest)line(box,'p','样本 '+e.backtest.bars+' 根，策略收益 '+pct(e.backtest.net)+'，持有收益 '+pct(e.backtest.hold)+'，最大回撤 '+pct(e.backtest.drawdown)+'，已平仓 '+e.backtest.trades+' 次')
  if(v.note){
-  line(box,'small','本地模型解读 · 请以上方程序计算值为准')
+  line(box,'small','研究说明 · 请以上方程序计算值为准')
   line(box,'p',v.note).style.whiteSpace='pre-wrap'
  }
  if(e.news){

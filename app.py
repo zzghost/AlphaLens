@@ -207,7 +207,7 @@ def report(q, s, p, analyze_only=False):
     def performance():
         result = replay()
         return dict({k:result[k] for k in ('net','hold','drawdown','fees','trades','win_rate')},
-                    bars=len(result['curve']), holdout='validation' in result)
+                    fills=len(result['fills']), bars=len(result['curve']), holdout='validation' in result)
 
     tools = dict(technical=technical,benchmark=benchmark,backtest=performance)
     if mode == 'live':

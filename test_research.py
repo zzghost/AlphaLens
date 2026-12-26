@@ -110,3 +110,8 @@ class ResearchTests(unittest.TestCase):
         tools=dict(technical=lambda:1,benchmark=lambda:2,backtest=lambda:3,news=lambda:4)
         v=r.investigate('仅比较相对基准差值',tools,lambda *_:'{"tool":"backtest"}')
         self.assertEqual(set(v['evidence']),{'technical','benchmark'})
+
+    def test_zero_fills_skip_interpretation(self):
+        v=r.investigate('回测',dict(backtest=lambda:dict(fills=0)),lambda *_:'unexpected')
+        self.assertIn('空仓',v['note'])
+        self.assertEqual(v['trace'][-1][0],'sample_check')
