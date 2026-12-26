@@ -5,6 +5,7 @@ import json
 import os
 import math
 import random
+import research
 import re
 import statistics
 import time
@@ -109,7 +110,8 @@ def scan(symbols,mode,period):
     def one(s):
         try:
             b,source = market(s,mode,period)
-            return dict(symbol=s,source=source,**analyze(b))
+            stored = research.history(s,period,source,b)
+            return dict(symbol=s,source=source,**analyze(stored[-180:]))
         except Exception as e:
             return dict(symbol=s,error=str(e)[:100])
     with futures.ThreadPoolExecutor(5) as pool:
@@ -142,6 +144,44 @@ def news(s):
     return out[:8]
 
 
+def report(q, s, p, analyze_only=False):
+    mode = q.get('mode', 'live')
+    if mode not in ('live', 'demo'):
+        raise ValueError('Invalid mode')
+    b, source = market(s, mode, p)
+    rows = research.history(s, p, source, b)
+    if source != q['source'] or rows[-1][0] != int(q['asof']):
+        raise ValueError('行情已变化，请重新扫描')
+    def replay():
+        return research.simulate(rows, analyze, int(q['entry']), int(q['exit']), int(q['bps']))
+    if analyze_only:
+        return replay()
+
+    def benchmark():
+        ref = 'BTC_USDT' if '_' in s else 'SPY'
+        candles, venue = market(ref, mode, p)
+        prices = {r[0]: r[4] for r in candles}
+        start, end = rows[-6], rows[-1]
+        if not all(r[0] in prices for r in (start,end)):
+            raise ValueError('基准时间不匹配')
+        return dict(symbol=ref,source=venue,spread=100*(end[4]/start[4]-prices[end[0]]/prices[start[0]]))
+
+    def technical():
+        metrics = analyze(rows[-180:])
+        metrics.pop('bars')
+        return dict(symbol=s,source=source,period=p,**metrics)
+
+    def performance():
+        result = replay()
+        return {k:result[k] for k in ('net','hold','drawdown','fees','bars')}
+
+    tools = dict(technical=technical,benchmark=benchmark,backtest=performance)
+    if mode == 'live':
+        tools['news'] = lambda: news(s)
+    return research.investigate(q.get('question','')[:300],tools,
+                                generate if q.get('agent')=='1' else None)
+
+
 def plan(text):
     prompt = """将筛选要求转成 JSON 对象，仅有 filters 字符串数组和 market 字符串。market 只能为 美股、加密货币、全部市场。
 仅支持下列 AND 条件：趋势、突破、放量、金叉、回调、超卖、跑赢，或 RSI、量比、评分、涨幅 后接比较符和数字。
@@ -168,11 +208,15 @@ def summarize(s,p):
 def generate(prompt,structured=False):
     opts = {'format':'json'} if structured else {}
     req = http.Request('http://127.0.0.1:11434/api/generate', json.dumps(dict(model='qwen2.5:3b',prompt=prompt,stream=False,**opts)).encode(),{'Content-Type':'application/json'})
-    with http.urlopen(req,timeout=120) as r:
+    with http.build_opener(http.ProxyHandler({})).open(req,timeout=120) as r:
         return json.load(r)['response']
 
 
 class Handler(BaseHTTPRequestHandler):
+    def log_request(self, code="-", size="-"):
+        # Do not log questions or watchlists.
+        self.log_message("%s %s", self.path.partition("?")[0], code)
+
     def do_GET(self):
         if self.headers.get('Host') not in (f'localhost:{PORT}',f'127.0.0.1:{PORT}'):
             return self.send_error(403)
@@ -192,6 +236,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('Invalid period')
                 if path=='/scan':
                     data = scan(syms,q.get('mode','live'),p)
+                elif path in ('/replay','/research') and self.headers.get('X-Local')=='yes':
+                    data = report(q,syms[0],p,path=='/replay')
                 elif path=='/plan' and self.headers.get('X-Local')=='yes':
                     data = plan(q['text'][:300])
                 elif path=='/news':

@@ -56,6 +56,18 @@ The scanner adds six independent conditions on the latest eligible candle.
 
 The score measures trend conditions. A score of 80 does not mean an 80% chance of profit. Relative strength, headlines and AI output carry no points. A bullish MACD state earns points even after the crossover bar. The weights have no backtested performance guarantee.
 
+## Strategy lab and research assistant
+
+Select a symbol and open **策略实验室**. Defaults are 70 for entry, 40 for exit and 10 basis points of cost per fill. Adjust these before running a simulation. The chart shows net asset value alongside a buy-and-hold reference. Expand the fill log to audit timestamps, prices, costs and previous scores.
+
+- Start with 100 cash. After 61 warm-up bars, score the previous close using up to 180 bars. Enter long at or above the entry threshold or exit at or below the exit threshold, at the next available open.
+- All-in fractional units, no leverage. Charge proportional cost on each fill. Value open positions at the final close without a forced exit. The reference buys the same asset at the first eligible open with the same entry cost. Maximum drawdown uses closing equity.
+- Simulate up to 500 stored bars. Missing sessions are skipped. No dividend, tax, liquidity or separate spread model. Results are historical illustrations only. Changing thresholds on the same sample risks overfitting.
+
+**研究助手** runs technical analysis, benchmark comparison, a replay and (online only) news retrieval. The default fixed workflow requires no model. Enabling Ollama lets a planner choose the next tool or stop after the first technical snapshot. Each tool can run once. Invalid choices revert to the fixed workflow. Tool failures stay visible alongside successful evidence. No arbitrary commands or user-specified URLs are executed.
+
+Live scans upsert candles into an ignored SQLite file, history.db, beside app.py. Keys include symbol, period, provider and timestamp. This local history includes watchlist and benchmark symbols. Demo candles never enter the database. Close the service before backing up or removing the database.
+
 ## Optional local AI
 
 Install [Ollama](https://ollama.com/) and keep its local service running. Download the configured model once:
@@ -85,7 +97,7 @@ flowchart LR
     Check --> UI
 ```
 
-[app.py](app.py) implements the HTTP endpoints, data adapters and indicator math. [index.html](index.html) contains the UI, SVG candlesticks and filter engine. There is no frontend build step.
+[app.py](app.py) implements the HTTP endpoints, data adapters and indicator math. [research.py](research.py) handles persistence, replay, and bounded tool selection. [index.html](index.html) contains the UI, SVG candlesticks and filter engine. There is no frontend build step.
 
 ### Data quality and privacy
 
@@ -100,4 +112,4 @@ flowchart LR
 python3 -m unittest -v
 ```
 
-[Offline tests](test_app.py) exercise price edge cases, Gate candle parsing, breakout and volume rules, benchmark comparison, synthetic data, feed deduplication and model-output validation. Model responses are mocked. Live-provider reliability and trading performance are outside this suite.
+[Offline tests](test_app.py) exercise price edge cases, Gate candle parsing, breakout and volume rules, benchmark comparison, synthetic data, feed deduplication and model-output validation. Model responses are mocked. Live-provider reliability and trading performance are outside this suite. [Research tests](test_research.py) check fill timing, costs, drawdown, storage isolation and planner behavior.
