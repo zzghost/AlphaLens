@@ -3,7 +3,7 @@
 *{box-sizing:border-box}body{background:#0b1016;color:#edf2f8;font:14px/1.6 system-ui;margin:auto;max-width:1440px;padding:2.5vw;--mint:#63e9bb;--line:#26303d}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:18px}b{font-size:21px;letter-spacing:-.5px}i,.up{color:var(--mint)}i{font-style:normal}small,summary,#info,footer{color:#9aafc4}input,button,select,textarea{font:inherit;color:inherit;border-radius:7px;background:#192330;border:1px solid #334253;padding:8px 11px}button,summary,select,tr{cursor:pointer}button:hover,tr:hover,.active{background:#213343}button.primary{color:#0c201b;background:var(--mint);font-weight:650}h1{font-size:29px;margin:26px 0 12px;letter-spacing:-1px}h2{margin:0;font-size:19px}textarea{width:100%}details{margin:12px 0}main{display:grid;grid-template-columns:1.08fr 1fr;gap:16px;margin:14px 0}section{min-width:0;border:1px solid var(--line);background:#101822;border-radius:13px;padding:18px;align-self:start}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:10px 6px;text-align:right;border-bottom:1px solid var(--line);font:13px ui-monospace,monospace}th{color:#92a6bb}td:first-child,th:first-child{text-align:left}td:first-child{font-weight:bold}td:last-child{color:var(--mint)}.down{color:#ff889c}#flag{color:#ffc478}svg{width:100%;margin-top:12px}#price{font:26px monospace}a{display:block;color:#c8dfef;text-decoration:none;margin-top:13px}a:hover{text-decoration:underline}#notes{white-space:pre-wrap}#meter{height:4px;background:#34404c}#bar{height:100%;background:var(--mint)}.scroll{overflow:auto}#info{margin:12px 0}#ask{flex:1;min-width:180px}button:disabled{opacity:.5}@media(max-width:890px){main{display:block}section{margin:12px 0;padding:12px}.scroll{max-height:360px}body{padding:15px}}
 .lab{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}.lab .row,.lab h2{margin:12px 0}.lab input[type=number]{width:75px}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}.metrics div{background:#182534;padding:10px;border-radius:8px}.lab small{overflow-wrap:anywhere}</style><link rel="stylesheet" href="/desk.css">
 <header><b><i>◈</i> AlphaLens</b><small>MARKET RESEARCH　 /　US + CRYPTO</small><small id="modelStatus">检测本地模型…</small><span id="flag"></span></header>
-<nav id="tabs"><a href="#quotes">行情</a><a href="#screen">选股</a><a href="#study">研究</a><a href="#test">回测</a><a href="#records">简报与记录</a></nav>
+<nav id="tabs"><a href="#quotes">行情</a><a href="#screen">选股</a><a href="#finance">财报与事件</a><a href="#study">研究</a><a href="#test">回测</a><a href="#records">简报与记录</a></nav>
 <div id="journal" hidden><h1>简报与记录</h1><section>
 <div class="row"><button class="primary" id="make">生成最新日线简报</button><button id="syncPool">使用当前自选池</button><label><input id="enabled" type="checkbox">自动简报</label></div>
 <p id="schedule"></p><small>纽约周一至周五 08:30，应用需在 08:30–09:30 运行。含休市日，不含盘前实时报价。自动和手动简报都使用下方显示的独立清单，点击“使用当前自选池”同步。</small><p id="poolNote"></p>
@@ -14,7 +14,27 @@
 <div id="indexTools"><div class="row"><select id="universe" aria-label="指数"><option value="nasdaq100">纳斯达克 100</option><option value="sp500">标普 500</option></select><button id="more">扫描下一批</button><button id="all">连续扫描</button><button id="pause" disabled>暂停</button><button id="restore">返回自选</button></div><small id="progress">逐批读取，每批 25 只。成分表来自 yfiua 社区镜像，可能滞后。扫描不覆盖自选池。</small></div>
 <div class="row"><input id="ask" placeholder="组合筛选：放量 突破 / RSI&lt;35 / 评分&gt;=60" aria-label="筛选"><button id="reset">清空</button></div>
 <details><summary>用自然语言筛选 · 可选本地模型</summary><input id="query" placeholder="找出放量且跑赢基准的美股"><button id="plan">生成筛选条件</button><p id="result"></p>请核对转换后的条件。需先在本机运行 Ollama 并安装 deepseek-r1:8b。</details><div id="info"></div><main><section><div class="scroll"><table><thead><tr><th>代码</th><th>收盘</th><th>变动%</th><th>RSI</th><th>量比</th><th>评分</th></tr></thead><tbody id="list"></tbody></table></div><details><summary>筛选词与评分方法</summary>空格组合，所有条件须同时成立。支持 趋势、突破、放量、金叉、回调、超卖、跑赢（5 根对比 SPY 或 BTC）、RSI、评分、量比、涨幅。<p>均线多头 25，突破前 20 根最高价 25，成交量达到前 20 根均值 1.5 倍 15，MACD 快线高于信号线 15，RSI 45–70 加 10，收盘高于 MA20 加 10。RSI 用 14 期简单均值。评分仅描述趋势强度，不是胜率。</p></details><div id="errors" class="down"></div></section>
-<section id="detail" hidden><div class="row"><h2 id="ticker"></h2><span id="price"></span></div><small id="asof"></small><div id="graph"><div class="row"><button id="zoomIn">放大</button><button id="zoomOut">缩小</button><button id="latest">最新</button><small>拖动平移 · 滚轮缩放</small></div><div id="ohlc"></div><div id="plot"></div><small><i>MA5</i>　<span style="color:#f6c56b">MA20</span>　<span style="color:#b9a7fe">MA60</span>　底栏为成交量</small></div><div id="ma"></div><p id="signals"></p><div id="meter"><div id="bar"></div></div><div id="reader"><p class="row"><button id="news">近 7 日新闻 ↗</button><button id="ai">本地 AI 简报</button></p><small>AI 需本机 Ollama + deepseek-r1:8b。仅分析标题和指标。新闻分类和语气由标题关键词推断，请核对原文。</small><div id="notes"></div></div><div class="lab" id="lab">
+<section id="detail" hidden><div class="row"><h2 id="ticker"></h2><span id="price"></span></div><small id="asof"></small><div id="graph"><div class="row"><button id="zoomIn">放大</button><button id="zoomOut">缩小</button><button id="latest">最新</button><small>拖动平移 · 滚轮缩放</small></div><div id="ohlc"></div><div id="plot"></div><small><i>MA5</i>　<span style="color:#f6c56b">MA20</span>　<span style="color:#b9a7fe">MA60</span>　底栏为成交量</small></div><div id="ma"></div><p id="signals"></p><div id="meter"><div id="bar"></div></div><div id="fin" hidden>
+<div class="row shortcuts">
+<button data-job="facts">季度与年度财报</button><button data-job="calendar">90 天日历</button><button data-job="move">日线异动对照</button>
+</div>
+<small>联网模式 · 财报仅限美股公司。日历同时查看当前标的和自选池。基准和消息时间只用于排查线索。</small>
+<div id="results" aria-live="polite"></div>
+<h2>本地知识库</h2>
+<small>正文保存在本机，按标的隔离。可检索财报、新闻和公司公告。请仅导入有权使用的材料。</small>
+<div class="row"><button data-job="feed" id="issuerFeed">收录官方博客正文</button><button data-job="filing" id="filing">收录最新 SEC 报告</button></div>
+<details><summary>导入文件或粘贴全文</summary>
+<p>支持 TXT、HTML、SEC Companyfacts JSON。财务 JSON 提取最近五个单季和五个年度的可用字段。同标的、同名同来源会覆盖，请核实公司和文件名。</p>
+<input type="file" id="fileIn" accept=".txt,.htm,.html,.json"><input id="docName" placeholder="文档名称（含日期）" aria-label="文档名称">
+<textarea id="rawText" rows="5" placeholder="或在这里粘贴正文"></textarea>
+<button data-job="import">保存到当前标的</button></details>
+<div class="row"><select id="docPick" aria-label="资料范围"></select><button data-job="digest">分段阅读全文</button></div>
+<small id="scope">全文摘要限 3 万字符，长文可直接提问。</small>
+<textarea id="docAsk" rows="2" aria-label="资料问题" placeholder="例如：营收和毛利的变化有哪些？请给出原文依据。"></textarea>
+<div class="row"><button data-job="ask" class="primary">检索并回答</button><button data-job="search">只检索原文</button></div>
+<div id="reply" aria-live="polite"></div>
+</div>
+<div id="reader"><p class="row"><button id="news">近 7 日新闻 ↗</button><button id="ai">本地 AI 简报</button></p><small>AI 需本机 Ollama + deepseek-r1:8b。仅分析标题和指标。新闻分类和语气由标题关键词推断，请核对原文。</small><div id="notes"></div></div><div class="lab" id="lab">
  <h2>策略实验室</h2>
  <small>评分达到入场线后买入，降至退出线时卖出。下一根开盘成交，仅模拟。</small>
  <div class="row">
@@ -65,7 +85,7 @@ function render(){
  $('list').rows[pick].click()
 }
 function show(x,r){
- chosen=x;gen++;clearLab();$('notes').textContent='';document.querySelector('.active')?.classList.remove('active');r.classList.add('active')
+ chosen=x;resetFinance();gen++;clearLab();$('notes').textContent='';document.querySelector('.active')?.classList.remove('active');r.classList.add('active')
  $('ticker').textContent=x.symbol;$('price').textContent=fmt(x.price)
  $('asof').textContent=x.source+' · 末根开盘 '+new Date(x.bars.at(-1)[0]*1000).toLocaleString()+' · '+$('period').value
  draw(x)
@@ -186,4 +206,4 @@ async function checkModel(){
 checkModel()
 $('news').onclick=()=>brief('news');$('ai').onclick=()=>brief('summary');$('refresh').onclick=$('period').onchange=$('mode').onchange=run
 $('ask').oninput=$('market').onchange=render;$('reset').onclick=()=>{$('ask').value='';render()}
-</script><script src='/desk.js'></script></html>
+</script><script src='/finance.js'></script><script src='/desk.js'></script></html>

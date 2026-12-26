@@ -7,6 +7,8 @@ import math
 import random
 import research
 import desk
+import finance
+import library
 import threading
 import re
 import statistics
@@ -272,6 +274,51 @@ def generate(prompt,structured=False):
         return text
 
 
+def finance_task(q):
+    s=q['symbol']
+    if not re.fullmatch(r'[A-Z0-9.-]{1,12}(_USDT)?',s):
+        raise ValueError('标的无效')
+    task=q['task']
+    if task=='docs':
+        return library.documents(s)
+    if task=='calendar':
+        symbols=q.get('pool',[])[:30]
+        return finance.calendar(list(dict.fromkeys([s]+symbols)),fetch)
+    if task=='facts':
+        result=finance.financials(s,fetch)
+        result['id']=library.store(s,s+' · '+result['source']+' · 财务指标',finance.fact_text(result),result['url'])
+        return result
+    if task=='filing':
+        title,raw,uri,date=finance.latest_document(s)
+        return dict(id=library.store(s,title,library.strip_markup(raw),uri,date))
+    if task=='search':
+        return dict(hits=library.retrieve(s,q['question'][:500],q.get('doc')))
+    if task=='move':
+        return finance.movement(s,market,news)
+    if task=='feed':
+        return library.ingest_feed(s,fetch)
+    if task=='import':
+        text=q['text'].strip()
+        if text.startswith('{'):
+            data=json.loads(text)
+            result=finance.companyfacts(data)
+            result['source']='用户导入 · '+result['source']
+            result['warning']='请核对公司名称和所选标的，文件内容未经在线复核'
+            text=finance.fact_text(result)
+            title=result['entity']+' · Companyfacts'
+        else:
+            result={}
+            text=library.strip_markup(text) if q.get('html') else ' '.join(text.split())
+            title=q.get('title','本地新闻')
+        result['id']=library.store(s,title,text)
+        return result
+    if task=='ask':
+        return library.answer(s,q['question'][:500],q.get('doc'),generate)
+    if task=='digest':
+        return library.digest(s,q['doc'],generate)
+    raise ValueError('未知任务')
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_request(self, code="-", size="-"):
         # Do not log questions or watchlists.
@@ -279,10 +326,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (self.headers.get('Host') not in (f'localhost:{PORT}',f'127.0.0.1:{PORT}')
-                or self.headers.get('X-Local')!='yes' or self.path!='/settings'):
+                or self.headers.get('X-Local')!='yes' or self.path not in ('/settings','/finance')):
             return self.send_error(403)
         try:
             size = int(self.headers.get('Content-Length',0))
+            if self.path=='/finance':
+                if not 0<size<=32000000:
+                    return self.send_error(413)
+                try:
+                    result=finance_task(json.loads(self.rfile.read(size)))
+                    body=json.dumps(result,allow_nan=False).encode()
+                except Exception as exc:
+                    body=json.dumps({'error':str(exc)[:160]}).encode()
+                self.send_response(200)
+                self.send_header('Content-Type','application/json; charset=utf-8')
+                self.send_header('Cache-Control','no-store')
+                self.send_header('Content-Length',str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if not 0<size<=2048:
                 raise ValueError
             settings = json.loads(self.rfile.read(size))
@@ -307,7 +369,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host') not in (f'localhost:{PORT}',f'127.0.0.1:{PORT}'):
             return self.send_error(403)
         path,_,query = self.path.partition('?')
-        if path in ('/desk.js','/desk.css'):
+        if path in ('/desk.js','/desk.css','/finance.js'):
             body = (ROOT/path[1:]).read_bytes()
             mime = 'text/javascript' if path.endswith('js') else 'text/css'
         elif path=='/':

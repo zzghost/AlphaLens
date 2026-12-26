@@ -140,3 +140,11 @@ python3 -m unittest -v
 ### Local inference checks
 
 The default is deepseek-r1:8b. Set ALPHALENS_MODEL before starting the server to use another compatible installed model. The status label checks the local model list. Run python3 evaluate.py for four Chinese filter examples and two tool-routing checks using synthetic evidence. These smoke tests require the local model and do not measure financial accuracy. Model files and the optional machine-local Ollama runtime are excluded from source control.
+
+## Filings and events
+
+Select NVDA, open **财报与事件**, fetch company articles and ask “How does the article compare local and cloud processing?” Review the retrieved passages alongside the answer. You can also import authorized TXT, HTML or SEC Companyfacts JSON files.
+
+- Set `ALPHALENS_SEC_USER_AGENT` to your application name and contact email. SEC metrics separate standalone quarters from fiscal years and skip cumulative periods. If SEC access fails, check the period end on the Yahoo quarterly fallback. Full 10-Q and 10-K downloads still require SEC access.
+- The 90-day calendar combines the [Fed](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm), [BEA](https://www.bea.gov/news/schedule), BLS and the [Alpha Vantage](https://www.alphavantage.co/documentation/#earnings-calendar) demo feed. Earnings dates are estimates and coverage may be incomplete. Daily moves are paired with benchmark returns, volume and contemporaneous headlines. Timing alone cannot establish causality.
+- Full article feeds cover NVIDIA and AWS blogs for NVDA and AMZN. Documents stay in local `library.db` by symbol. SQLite FTS5 ranks passages with BM25 and limited Chinese-English keyword expansion. Verify local model answers against the excerpts. Use targeted searches for documents over the 30,000-character summary limit.

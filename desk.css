@@ -15,3 +15,13 @@ body[data-page=screen] main{grid-template-columns:1.2fr 1fr}
 #errors{max-height:120px;overflow:auto}
 @media(max-width:990px){main,.records{display:block}section{margin:12px 0}.scroll,#history{max-height:320px}#tabs{gap:14px}}
 @media print{#tabs,button,nav,#history{display:none!important}.records{display:block}.scroll{max-height:none}body{background:white;color:#123}section{background:white}a,small,i{color:#123}}
+#fin {overflow-wrap:anywhere}
+#fin article{padding:10px 0;border-top:1px solid var(--line)}
+#fin article a{display:inline;margin-left:14px}
+#fin h2{border-top:1px solid var(--line);padding-top:20px;margin-top:18px}
+#fin .row,#fin details,#fin textarea,#fin input{margin:12px 0}
+#fin select,#fin input{max-width:100%}#docPick{flex:1;min-width:145px}
+#fin .caution{color:#f2c483}#fin blockquote{margin:10px 0;padding:12px 15px;border-left:3px solid var(--mint);background:#15232f}
+#fin small{display:block}#fin p{white-space:pre-wrap}
+body[data-page=finance] main{grid-template-columns:minmax(385px,.9fr) 1.3fr}
+@media(max-width:600px){#tabs{gap:10px;font-size:13px}#tabs a{padding:6px 0}}

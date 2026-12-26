@@ -1,5 +1,5 @@
 'use strict'
-const pages={market:'行情',screen:'选股',research:'研究',test:'回测',journal:'简报与记录'}
+const pages={finance:'财报与事件',market:'行情',screen:'选股',research:'研究',test:'回测',journal:'简报与记录'}
 function route(){
  const hash=location.hash.slice(1)
  const key=({quotes:'market',study:'research',records:'journal'})[hash]||hash
@@ -11,6 +11,8 @@ function route(){
  $('journal').hidden=p!=='journal';$('workspace').hidden=p==='journal'
  $('indexTools').hidden=p!=='screen'
  $('graph').hidden=!['market','screen'].includes(p)
+ $('fin').hidden=p!=='finance'
+ if(chosen&&p==='finance')loadDocs()
  $('lab').hidden=p!=='test'
  $('assistant').hidden=$('reader').hidden=p!=='research'
  if(p==='journal'){settings();archive()}
